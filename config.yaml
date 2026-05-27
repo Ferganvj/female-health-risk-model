@@ -1,0 +1,178 @@
+project:
+  name: female-health-risk-model
+  seed: 42
+
+paths:
+  data_raw: data/raw
+  data_processed: data/processed
+  outputs_figures: outputs/figures
+  outputs_models: outputs/models
+
+nhanes:
+  cycles:
+    "2015-2016":
+      base_url: "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles"
+      files:
+        DEMO: DEMO_I.XPT
+        RHQ: RHQ_I.XPT
+        BMX: BMX_I.XPT
+        TST: TST_I.XPT
+        GLU: GLU_I.XPT
+        INS: INS_I.XPT
+        SMQ: SMQ_I.XPT
+        ALQ: ALQ_I.XPT
+        PAQ: PAQ_I.XPT
+        SLQ: SLQ_I.XPT
+        DPQ: DPQ_I.XPT
+        MCQ: MCQ_I.XPT
+    "2017-2020":
+      base_url: "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles"
+      files:
+        DEMO: P_DEMO.XPT
+        RHQ: P_RHQ.XPT
+        BMX: P_BMX.XPT
+        TST: P_TST.XPT
+        GLU: P_GLU.XPT
+        INS: P_INS.XPT
+        SMQ: P_SMQ.XPT
+        ALQ: P_ALQ.XPT
+        PAQ: P_PAQ.XPT
+        SLQ: P_SLQ.XPT
+        DPQ: P_DPQ.XPT
+        MCQ: P_MCQ.XPT
+    "2021-2023":
+      base_url: "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles"
+      files:
+        DEMO: DEMO_L.XPT
+        RHQ: RHQ_L.XPT
+        BMX: BMX_L.XPT
+        TST: TST_L.XPT
+        GLU: GLU_L.XPT
+        INS: INS_L.XPT
+        SMQ: SMQ_L.XPT
+        ALQ: ALQ_L.XPT
+        PAQ: PAQ_L.XPT
+        SLQ: SLQ_L.XPT
+        DPQ: DPQ_L.XPT
+        MCQ: MCQ_L.XPT
+
+cohort:
+  sex_female_code: 2
+  age_min: 24
+  age_max: 32
+  age_column: RIDAGEYR
+  sex_column: RIAGENDR
+
+survey_weights:
+  psu_column: SDMVPSU
+  strata_column: SDMVSTRA
+  weight_column: WTMEC2YR
+
+targets:
+  subfertility:
+    source_column: RHQ074
+    encoding: binary      # 1=Yes tried ≥1yr without success, 2=No → 1/0
+    positive_code: 1
+    negative_code: 2
+    name: subfertility
+  menstrual_irregularity:
+    source_column: RHQ031
+    encoding: binary      # 1=Regular, 2=Irregular → 0/1 (irregular is the positive class)
+    positive_code: 2
+    negative_code: 1
+    name: menstrual_irregularity
+
+# NHANES variable codes — matched to column names after loading
+raw_features:
+  hormones:
+    - LBXTST    # Total testosterone (ng/dL) — 2015-2016 and 2021-2023
+    - LBXEST    # Estradiol (pg/mL) — all cycles
+    - LBXFSH    # FSH (mIU/mL) — 2017-2020 and 2021-2023
+    - LBXLUH    # LH (mIU/mL) — 2017-2020 and 2021-2023 (note: LBXLUH not LBXLH)
+    - LBXSHBG   # SHBG (nmol/L) — all cycles
+    - LBXDHE    # DHEAS (ug/dL) — 2017-2020 and 2021-2023 (LBXDHE not LBXDHS)
+    - LBXAMH    # Anti-Müllerian hormone (ng/mL) — 2017-2020 and 2021-2023
+    - LBXPG4    # Progesterone (ng/mL) — 2017-2020 and 2021-2023
+  thyroid: []   # Thyroid sub-study not released for 2015-2023 cycles in public files
+  metabolic:
+    - LBXGLU    # Fasting glucose (mg/dL)
+    - LBXIN     # Insulin (uIU/mL)
+    - BMXBMI    # BMI (kg/m2)
+    - BMXWAIST  # Waist circumference (cm)
+  lifestyle:
+    - SMQ020    # Ever smoked 100 cigarettes
+    - ALQ130    # Avg alcoholic drinks/day past 12 months
+    - PAD680    # Minutes sedentary activity
+    - SLD012    # Sleep hours
+    - DPQ020    # Depressed (PHQ-9 item)
+  medical:
+    - MCQ160A   # Doctor told: arthritis
+    - MCQ160B   # Doctor told: congestive heart failure
+    - MCQ220    # Doctor told: cancer/malignancy
+  demographic:
+    - RIDAGEYR  # Age at screening (years)
+    - RIDRETH3  # Race/Hispanic origin
+    - INDFMPIR  # Ratio of family income to poverty
+    - DMDEDUC2  # Education level (adults 20+)
+  reproductive:
+    - RHQ010    # Age at first menstrual period
+    - RHQ020    # Age at last menstrual period
+    - RHQ031    # Menstrual cycle regular (1=regular, 2=irregular; target)
+    - RHQ074    # Tried ≥1yr to become pregnant without success (subfertility target)
+    - RHQ131    # Ever been pregnant (1=Yes, 2=No)
+    - RHQ160    # Total times been pregnant (count)
+    - RHQ171    # Number of live birth deliveries (count)
+
+# Questionnaire columns that use NHANES 7/9/77/99 "refused/don't know" codes
+questionnaire_columns:
+  - SMQ020
+  - ALQ130
+  - PAD680
+  - SLD012
+  - DPQ020
+  - MCQ160A
+  - MCQ160B
+  - MCQ220
+  - RIDRETH3
+  - DMDEDUC2
+  - RHQ010
+  - RHQ020
+  - RHQ031
+  - RHQ074
+  - RHQ131
+
+derived_features:
+  fsh_lh_ratio: "LBXFSH / LBXLH"
+  free_androgen_index: "(LBXTST / LBXSHBG) * 100"
+  t3_t4_ratio: "LBXFT3 / LBXFT4"
+  homa_ir: "(LBXGLU * LBXIN) / 405"
+  waist_bmi_ratio: "BMXWAIST / BMXBMI"
+
+models:
+  logistic_regression:
+    C: [0.001, 0.01, 0.1, 1.0, 10.0]
+    penalty: [l1, l2]
+    solver: saga
+    max_iter: 1000
+  random_forest:
+    n_estimators: [100, 200, 500]
+    max_depth: [4, 6, 8, null]
+    min_samples_leaf: [5, 10, 20]
+    class_weight: balanced
+  xgboost:
+    n_estimators: [100, 200, 500]
+    max_depth: [3, 4, 6]
+    learning_rate: [0.01, 0.05, 0.1]
+    subsample: [0.7, 0.8, 1.0]
+    scale_pos_weight: auto
+
+cv:
+  n_splits: 5
+  strategy: stratified_kfold
+  scoring_primary: roc_auc
+  n_jobs: -1
+
+train:
+  test_size: 0.20
+  smote_final_model: false   # true = refit final model with SMOTE; false = refit on raw training data
+  smote_k_neighbors: 5
